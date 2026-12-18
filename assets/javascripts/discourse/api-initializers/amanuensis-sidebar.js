@@ -1,5 +1,11 @@
+import moment from "moment";
 import { apiInitializer } from "discourse/lib/api";
 import { i18n } from "discourse-i18n";
+import {
+  hasValidStart,
+  isInProgress,
+  relativeStart,
+} from "../lib/amanuensis-upcoming-time";
 
 function buildLink(BaseCustomSidebarSectionLink, { name, href, title, icon }) {
   return class extends BaseCustomSidebarSectionLink {
@@ -29,6 +35,70 @@ function buildLink(BaseCustomSidebarSectionLink, { name, href, title, icon }) {
   };
 }
 
+// The "next meeting" link is always part of the list; whether it shows is
+// decided by getters the sidebar template reads (text, href, classNames), so
+// it appears as soon as the shared fetch lands without relying on the
+// section's own link list being reactive. With no usable next meeting it
+// carries a class that hides its row (see amanuensis.scss).
+function buildNextMeetingLink(
+  BaseCustomSidebarSectionLink,
+  upcoming,
+  currentUser
+) {
+  return class extends BaseCustomSidebarSectionLink {
+    get name() {
+      return "amanuensis-next-meeting";
+    }
+
+    get next() {
+      const next = upcoming.status === "ready" ? upcoming.next : null;
+      return next?.url && hasValidStart(next) ? next : null;
+    }
+
+    get classNames() {
+      return this.next ? "" : "amanuensis-sidebar-link-hidden";
+    }
+
+    get href() {
+      return this.next?.url || "/amanuensis/meetings";
+    }
+
+    get text() {
+      if (!this.next) {
+        return "";
+      }
+
+      return isInProgress(this.next)
+        ? i18n("amanuensis.sidebar.meeting_now")
+        : i18n("amanuensis.sidebar.next_meeting", {
+            when: relativeStart(this.next),
+          });
+    }
+
+    get title() {
+      if (!this.next) {
+        return "";
+      }
+
+      const timezone =
+        currentUser.user_option?.timezone || moment.tz.guess() || "UTC";
+      const when = moment
+        .utc(this.next.starts_at)
+        .tz(timezone)
+        .format("ddd, MMM D · h:mm A");
+      return `${this.next.title || i18n("amanuensis.upcoming.untitled")}\n${when}`;
+    }
+
+    get prefixType() {
+      return "icon";
+    }
+
+    get prefixValue() {
+      return "calendar-days";
+    }
+  };
+}
+
 export default apiInitializer((api) => {
   const siteSettings = api.container.lookup("service:site-settings");
   if (!siteSettings.amanuensis_enabled) {
@@ -49,8 +119,17 @@ export default apiInitializer((api) => {
     return;
   }
 
+  const upcoming = api.container.lookup("service:amanuensis-upcoming-meetings");
+  upcoming.load();
+
   api.addSidebarSection(
     (BaseCustomSidebarSection, BaseCustomSidebarSectionLink) => {
+      const nextMeetingLink = new (buildNextMeetingLink(
+        BaseCustomSidebarSectionLink,
+        upcoming,
+        currentUser
+      ))();
+
       const linkDefs = [
         {
           name: "amanuensis-meetings",
@@ -81,9 +160,12 @@ export default apiInitializer((api) => {
         });
       }
 
-      const links = linkDefs.map(
-        (def) => new (buildLink(BaseCustomSidebarSectionLink, def))()
-      );
+      const links = [
+        nextMeetingLink,
+        ...linkDefs.map(
+          (def) => new (buildLink(BaseCustomSidebarSectionLink, def))()
+        ),
+      ];
 
       return class extends BaseCustomSidebarSection {
         get name() {

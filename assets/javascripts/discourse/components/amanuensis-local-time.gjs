@@ -8,6 +8,8 @@ const ABSOLUTE_FORMAT = "MMMM D, YYYY h:mm A";
 // the viewing user's Discourse timezone preference; the raw UTC value is
 // kept as the `title` so hovering always shows what's actually in the db.
 // @relative: render "3 hours ago" instead of an absolute date/time.
+// @format: optional moment format string for the absolute rendering
+// (defaults to ABSOLUTE_FORMAT).
 export default class AmanuensisLocalTime extends Component {
   @service currentUser;
 
@@ -33,7 +35,9 @@ export default class AmanuensisLocalTime extends Component {
       return this.args.timestamp;
     }
 
-    return this.args.relative ? value.fromNow() : value.format(ABSOLUTE_FORMAT);
+    return this.args.relative
+      ? value.fromNow()
+      : value.format(this.args.format || ABSOLUTE_FORMAT);
   }
 
   <template>

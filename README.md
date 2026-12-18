@@ -6,6 +6,7 @@ A [Discourse](https://www.discourse.org/) plugin for viewing Writers' Room meeti
 
 - **Meetings list** — card-based view of all meetings with status badges and source indicators
 - **Meeting detail** — metadata, AI summaries (Google Meet), vintage NotesBot transcripts, proposal items, applied change history
+- **Upcoming meetings** — a card at the top of the discovery pages and a sidebar link show the next meetings from the Amanuensis calendar (viewers only). The plugin proxies `GET /v1/plugin/upcoming-meetings` through `GET /amanuensis/api/upcoming-meetings` and caches the reply for 60 seconds; a failed request hides the widgets rather than showing an error
 - **Group-based access** — restrict viewing to a designated Discourse group
 - **NotesBot support** — foldable vintage transcript view with speaker-colored chat rendering
 
