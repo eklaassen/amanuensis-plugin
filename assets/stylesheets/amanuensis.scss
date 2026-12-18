@@ -950,3 +950,173 @@ h2 {
   border-color: var(--amanuensis-danger-border);
   color: var(--amanuensis-danger-fg);
 }
+
+// ── Upcoming meetings (discovery card) ───────────────────────────────────
+// Badge variants for the card. "No agenda yet" is outlined with surface-fg
+// text because muted-fg fails 4.5:1 on the card background in the light
+// theme (see DESIGN.md > Known gaps).
+.amanuensis-badge {
+  &.amanuensis-badge-agenda {
+    background: var(--amanuensis-success-bg);
+    color: var(--amanuensis-success-fg);
+  }
+
+  &.amanuensis-badge-no-agenda {
+    background: transparent;
+    border: 1px solid var(--amanuensis-border);
+    color: var(--amanuensis-surface-fg);
+  }
+
+  &.amanuensis-badge-cancelled {
+    background: var(--amanuensis-danger-bg);
+    color: var(--amanuensis-danger-fg);
+  }
+
+  &.amanuensis-badge-now {
+    background: var(--amanuensis-info-bg);
+    color: var(--amanuensis-info-fg);
+  }
+}
+
+.amanuensis-upcoming {
+  background: var(
+    --d-content-card-background,
+    var(--secondary, var(--amanuensis-card-bg))
+  );
+  border: 1px solid
+    var(--d-content-border, var(--primary-low, var(--amanuensis-border)));
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+
+  @media (width <= 600px) {
+    padding: 12px;
+  }
+}
+
+.amanuensis-upcoming-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1.05em;
+  font-weight: 600;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.amanuensis-upcoming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.amanuensis-upcoming-row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid
+    var(--d-content-border, var(--primary-low, var(--amanuensis-border)));
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  @media (width <= 600px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 12px 0;
+  }
+}
+
+.amanuensis-upcoming-when {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9em;
+
+  @media (width <= 600px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+.amanuensis-upcoming-when-abs {
+  font-weight: 600;
+}
+
+.amanuensis-upcoming-when-rel {
+  font-size: 0.9em;
+}
+
+.amanuensis-upcoming-title {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    display: inline;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid
+        var(--d-content-link, var(--tertiary, var(--amanuensis-link)));
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+  }
+
+  .d-icon {
+    margin-left: 4px;
+    width: 0.85em;
+    height: 0.85em;
+  }
+
+  &.is-cancelled .amanuensis-upcoming-title-text {
+    text-decoration: line-through;
+  }
+
+  &.is-untitled .amanuensis-upcoming-title-text {
+    font-style: italic;
+    font-weight: 400;
+  }
+}
+
+.amanuensis-upcoming-chips {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+
+  @media (width <= 600px) {
+    justify-content: flex-start;
+  }
+}
+
+.amanuensis-upcoming-empty {
+  margin: 8px 0 0;
+  font-size: 0.9em;
+}
+
+// Skeleton: static bars (no shimmer), so there is no motion to suppress for
+// prefers-reduced-motion.
+.amanuensis-upcoming-bar {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--d-hover-background, var(--amanuensis-hover-bg));
+}
