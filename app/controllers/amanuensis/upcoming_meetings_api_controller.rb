@@ -63,10 +63,14 @@ module Amanuensis
     # Only a plain http(s) URL is handed to the browser, so the link can
     # never be a javascript: or data: URI.
     def safe_url(value)
-      uri = URI.parse(value.to_s.strip)
+      text = value.to_s
+      # strip and URI.parse raise on a badly encoded string (which error
+      # depends on the Ruby version), so rule that out before either runs.
+      return nil unless text.valid_encoding?
+
+      uri = URI.parse(text.strip)
       uri.is_a?(URI::HTTP) && uri.host.present? ? uri.to_s : nil
-      # ArgumentError: a string with invalid encoding.
-    rescue URI::Error, ArgumentError
+    rescue URI::Error
       nil
     end
   end
