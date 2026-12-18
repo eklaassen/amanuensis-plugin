@@ -140,11 +140,13 @@ Use these before writing new markup or classes. All paths are under `assets/java
 
 | Component / class | Path | Props & variants | Required states |
 | --- | --- | --- | --- |
-| `<AmanuensisBadge>` | `amanuensis-badge.gjs` | `@label`, `@variant` (maps to `.amanuensis-badge-<variant>`: status, `canon-*`, `notesbot`, `source`, stage outcomes) | default |
+| `<AmanuensisBadge>` | `amanuensis-badge.gjs` | `@label`, `@variant` (maps to `.amanuensis-badge-<variant>`: status, `canon-*`, `notesbot`, `source`, stage outcomes, and the upcoming-card variants `agenda`, `no-agenda`, `cancelled`, `now`) | default |
 | `<AmanuensisMeetingBadges>` | `amanuensis-meeting-badges.gjs` | `@meeting` with `status`, `canon_status`, `source`, `source_label` | default |
-| `<AmanuensisLocalTime>` | `amanuensis-local-time.gjs` | `@timestamp` (ISO-8601 UTC), `@relative`. Renders in the viewer's Discourse time zone, raw UTC in `title` | value, empty (`—`), malformed (raw string) |
+| `<AmanuensisLocalTime>` | `amanuensis-local-time.gjs` | `@timestamp` (ISO-8601 UTC), `@relative`, optional `@format` (moment format string). Renders in the viewer's Discourse time zone, raw UTC in `title` | value, empty (`—`), malformed (raw string) |
 | `<AmanuensisMetadataItem>` | `amanuensis-metadata-item.gjs` | `@label`, `@value` or `@timestamp` | default |
 | `<AmanuensisIcon>` | `amanuensis-icon.gjs` | `@name` (`clock`, `mic`, `clipboard`), `@size`, `@class` | default |
+| `<AmanuensisUpcomingCard>` | `amanuensis-upcoming-card.gjs` | none; reads `service:amanuensis-upcoming-meetings`. Rendered by the `discovery-list-container-top` connector | loading (skeleton), ready, empty, error (renders nothing) |
+| `<AmanuensisUpcomingRow>` | `amanuensis-upcoming-row.gjs` | `@meeting` with `title`, `starts_at`, `ends_at`, `status`, `has_agenda`, `url` | linked, no `url`, cancelled, untitled, in progress |
 | `<AmanuensisHistoryCard>` | `amanuensis-history-card.gjs` | `@entry` | default |
 | `<AmanuensisProposalItemCard>` | `amanuensis-proposal-item-card.gjs` | `@item` | default, edited |
 | `<AmanuensisStageTimeline>` | `amanuensis-stage-timeline.gjs` | `@runs` | entries, empty, failure |
@@ -190,7 +192,7 @@ Measured with the WCAG relative-luminance formula on the token pairs above.
 - **Dark mode follows the OS, not the forum.** The `--amanuensis-*` tokens switch on `prefers-color-scheme`, but Discourse's variables follow the forum's chosen color scheme. A light forum on a dark OS gets a light card with dark-theme status badges.
 - **Stale comment** at the top of `amanuensis.scss` says these pages "render outside the Discourse app layout". Every `/amanuensis/*` page is an Ember route inside the app shell now, so the Discourse variables are defined and the plugin-token fallbacks are mostly dead for text, surface and border colors.
 - **Hardcoded literal:** `color: #fff` on `.amanuensis-chip-active`.
-- **Missing badge variants:** `scheduled` and `cancelled` have no `.amanuensis-badge-<variant>` rule yet.
+- **Missing badge variants:** `scheduled` has no `.amanuensis-badge-<variant>` rule yet (`cancelled` was added with the upcoming card).
 
 ## Do's and Don'ts
 
