@@ -65,7 +65,8 @@ module Amanuensis
     def safe_url(value)
       uri = URI.parse(value.to_s.strip)
       uri.is_a?(URI::HTTP) && uri.host.present? ? uri.to_s : nil
-    rescue URI::InvalidURIError
+      # ArgumentError: a string with invalid encoding.
+    rescue URI::Error, ArgumentError
       nil
     end
   end

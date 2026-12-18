@@ -1,7 +1,11 @@
 import moment from "moment";
 import { apiInitializer } from "discourse/lib/api";
 import { i18n } from "discourse-i18n";
-import { isInProgress, relativeStart } from "../lib/amanuensis-upcoming-time";
+import {
+  hasValidStart,
+  isInProgress,
+  relativeStart,
+} from "../lib/amanuensis-upcoming-time";
 
 function buildLink(BaseCustomSidebarSectionLink, { name, href, title, icon }) {
   return class extends BaseCustomSidebarSectionLink {
@@ -48,7 +52,7 @@ function buildNextMeetingLink(
 
     get next() {
       const next = upcoming.status === "ready" ? upcoming.next : null;
-      return next?.url ? next : null;
+      return next?.url && hasValidStart(next) ? next : null;
     }
 
     get classNames() {

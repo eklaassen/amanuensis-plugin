@@ -34,11 +34,9 @@ RSpec.describe Amanuensis::UpcomingMeetingsApiController, type: :request do
     }.merge(overrides)
   end
 
-  def stub_upcoming(meetings: [meeting], limit: nil, status: 200)
-    request = stub_request(:get, upstream_url)
-    request = request.with(query: { "limit" => limit.to_s }) if limit
-    request.to_return(
-      status: status,
+  def stub_upcoming(meetings: [meeting], limit: 3)
+    stub_request(:get, upstream_url).with(query: { "limit" => limit.to_s }).to_return(
+      status: 200,
       headers: {
         "Content-Type" => "application/json",
       },
@@ -160,9 +158,7 @@ RSpec.describe Amanuensis::UpcomingMeetingsApiController, type: :request do
 
       body = response.parsed_body
       expect(body["meetings"].map { |m| m["id"] }).to eq(%w[a b])
-      body["meetings"].each do |m|
-        expect(m.keys).to contain_exactly(*described_class::FIELDS)
-      end
+      body["meetings"].each { |m| expect(m.keys).to contain_exactly(*described_class::FIELDS) }
       expect(response.body).not_to include("secret plan")
     end
 
@@ -221,6 +217,14 @@ RSpec.describe Amanuensis::UpcomingMeetingsApiController, type: :request do
     end
   end
 
+  describe "#safe_url" do
+    it "returns nil instead of raising for a url with invalid encoding" do
+      value = "https://a.test/\xFF".dup.force_encoding("UTF-8")
+
+      expect(described_class.new.send(:safe_url, value)).to be_nil
+    end
+  end
+
   describe "caching" do
     before do
       sign_in(admin)
@@ -240,7 +244,8 @@ RSpec.describe Amanuensis::UpcomingMeetingsApiController, type: :request do
       get "/amanuensis/api/upcoming-meetings", params: { limit: 7 }
 
       expect(response.parsed_body["meetings"].map { |m| m["id"] }).to eq(["seven"])
-      expect(WebMock).to have_requested(:get, upstream_url).twice
+      expect(WebMock).to have_requested(:get, upstream_url).with(query: { "limit" => "3" }).once
+      expect(WebMock).to have_requested(:get, upstream_url).with(query: { "limit" => "7" }).once
     end
 
     it "does not cache a failure" do

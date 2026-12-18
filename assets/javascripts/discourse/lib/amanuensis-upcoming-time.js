@@ -14,9 +14,18 @@ export function isInProgress(meeting, now = moment()) {
   );
 }
 
+// A missing starts_at must be checked separately: moment.utc(undefined) is
+// "now", which counts as valid.
+export function hasValidStart(meeting) {
+  return Boolean(meeting.starts_at) && moment.utc(meeting.starts_at).isValid();
+}
+
 // "Happening now" while in progress, otherwise "in 2 days" and the like.
+// Empty when there is no usable start time, so "Invalid date" never renders.
 export function relativeStart(meeting, now = moment()) {
-  return isInProgress(meeting, now)
-    ? i18n("amanuensis.upcoming.happening_now")
-    : moment.utc(meeting.starts_at).from(now);
+  if (isInProgress(meeting, now)) {
+    return i18n("amanuensis.upcoming.happening_now");
+  }
+
+  return hasValidStart(meeting) ? moment.utc(meeting.starts_at).from(now) : "";
 }
