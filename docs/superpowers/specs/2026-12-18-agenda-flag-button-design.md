@@ -13,7 +13,7 @@ The plugin cannot read whether a topic is already listed, because the only plugi
 `GET /v1/plugin/agenda-candidates/by-topic/:discourse_topic_id`
 
 - Credential: `requirePluginCredential('read_write')`, the same as the existing POST and DELETE.
-- 200: `{ "status": "pending" | "scheduled" | "discussed", "agenda_id": string | null, "note": string | null, "flagged_by_username": string }`.
+- 200: `{ "status": "pending" | "scheduled" | "discussed", "agenda_id": string | null, "note": string | null, "flagged_by_username": string | null }`. The username is null once someone reopens a discussed topic in the web app.
 - 404: `AppError.notFound('Agenda candidate not found')` when the credential's project has no record for the topic.
 - Contract entry in `src/routes/v1/plugin/contract.ts` and regenerated `contract/plugin-api.v1.json`, plus tests and the update to `docs/architecture/agenda-candidate-bucket.md`.
 - POST and DELETE do not change. No migration.
@@ -39,7 +39,7 @@ The forum must also be connected to the amanuensis project with a matching base 
 | State | Button | Click |
 | --- | --- | --- |
 | No record, or `discussed` | "Add to agenda" | Dialog with an empty note |
-| `pending` | "Suggested by {username}", or "Suggested by you" | Dialog with the note filled in, save and remove |
+| `pending` | "Suggested by {username}", "Suggested by you", or "Suggested" when there is no username | Dialog with the note filled in, save and remove |
 | `scheduled` | "On an agenda", disabled | Nothing |
 | Cannot be read, not a writer, PM, plugin disabled | None | |
 
