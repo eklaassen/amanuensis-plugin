@@ -148,6 +148,11 @@
       }
     },
     {
+      "method": "GET",
+      "path": "/v1/plugin/agenda-candidates/by-topic/:discourse_topic_id",
+      "credential": "pluginAdminSecret"
+    },
+    {
       "method": "DELETE",
       "path": "/v1/plugin/agenda-candidates/by-topic/:discourse_topic_id",
       "credential": "pluginAdminSecret"
