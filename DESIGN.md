@@ -147,6 +147,7 @@ Use these before writing new markup or classes. All paths are under `assets/java
 | `<AmanuensisIcon>` | `amanuensis-icon.gjs` | `@name` (`clock`, `mic`, `clipboard`), `@size`, `@class` | default |
 | `<AmanuensisUpcomingCard>` | `amanuensis-upcoming-card.gjs` | none; reads `service:amanuensis-upcoming-meetings`. Rendered by the `discovery-list-container-top` connector | loading (skeleton), ready, empty, error (renders nothing) |
 | `<AmanuensisUpcomingRow>` | `amanuensis-upcoming-row.gjs` | `@meeting` with `title`, `starts_at`, `ends_at`, `status`, `has_agenda`, `url` | linked, no `url`, cancelled, untitled, in progress |
+| `<AmanuensisAgendaModal>` | `amanuensis-agenda-modal.gjs` | `@model.topic`, `@closeModal`; reads `service:amanuensis-agenda-flag`. Opened by the `amanuensis-agenda` topic footer button (`.amanuensis-agenda-button`, 240px maximum, ellipsis) | new, edit, saving, error, scheduled meanwhile |
 | `<AmanuensisHistoryCard>` | `amanuensis-history-card.gjs` | `@entry` | default |
 | `<AmanuensisProposalItemCard>` | `amanuensis-proposal-item-card.gjs` | `@item` | default, edited |
 | `<AmanuensisStageTimeline>` | `amanuensis-stage-timeline.gjs` | `@runs` | entries, empty, failure |

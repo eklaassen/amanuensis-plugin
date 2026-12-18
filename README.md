@@ -7,6 +7,7 @@ A [Discourse](https://www.discourse.org/) plugin for viewing Writers' Room meeti
 - **Meetings list** — card-based view of all meetings with status badges and source indicators
 - **Meeting detail** — metadata, AI summaries (Google Meet), vintage NotesBot transcripts, proposal items, applied change history
 - **Upcoming meetings** — a card at the top of the discovery pages and a sidebar link show the next meetings from the Amanuensis calendar (viewers only). The plugin proxies `GET /v1/plugin/upcoming-meetings` through `GET /amanuensis/api/upcoming-meetings` and caches the reply for 60 seconds; a failed request hides the widgets rather than showing an error
+- **Agenda suggestions** — writers (staff and the writing group) get an "Add to agenda" button under each topic, with an optional note. It shows who suggested the topic, and is disabled once the topic is on an agenda. Agendas are built in the Amanuensis web app. The plugin proxies `/v1/plugin/agenda-candidates` through `/amanuensis/api/topics/:topic_id/agenda-flag`, caches reads for 60 seconds and limits each non-staff writer to 20 changes an hour. It needs the admin key, and the forum must be connected to the Amanuensis project under the same URL
 - **Group-based access** — restrict viewing to a designated Discourse group
 - **NotesBot support** — foldable vintage transcript view with speaker-colored chat rendering
 
@@ -30,8 +31,9 @@ Configure via Discourse admin settings (`/admin/site_settings/category/plugins`)
 | `amanuensis enabled` | Enable the plugin |
 | `amanuensis api url` | Amanuensis API base URL |
 | `amanuensis api secret` | Bearer token for API auth |
-| `amanuensis admin key` | Admin key for meeting ingestion |
+| `amanuensis admin key` | Admin key for meeting ingestion and agenda suggestions |
 | `amanuensis viewing group` | Discourse group allowed to view meetings |
+| `amanuensis writing group` | Discourse group allowed to upload recordings and suggest topics for the agenda |
 
 ## Development
 
