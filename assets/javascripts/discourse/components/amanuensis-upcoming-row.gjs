@@ -1,7 +1,7 @@
 import Component from "@glimmer/component";
-import moment from "moment";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { isInProgress, relativeStart } from "../lib/amanuensis-upcoming-time";
 import AmanuensisBadge from "./amanuensis-badge";
 import AmanuensisLocalTime from "./amanuensis-local-time";
 
@@ -26,21 +26,11 @@ export default class AmanuensisUpcomingRow extends Component {
   }
 
   get inProgress() {
-    if (this.cancelled) {
-      return false;
-    }
-
-    const now = moment();
-    return (
-      now.isSameOrAfter(moment.utc(this.args.meeting.starts_at)) &&
-      now.isBefore(moment.utc(this.args.meeting.ends_at))
-    );
+    return isInProgress(this.args.meeting);
   }
 
   get relative() {
-    return this.inProgress
-      ? i18n("amanuensis.upcoming.happening_now")
-      : moment.utc(this.args.meeting.starts_at).fromNow();
+    return relativeStart(this.args.meeting);
   }
 
   <template>

@@ -1120,3 +1120,10 @@ h2 {
   border-radius: 6px;
   background: var(--d-hover-background, var(--amanuensis-hover-bg));
 }
+
+// Sidebar: the next-meeting link keeps its slot in the section but hides its
+// whole row until there is a meeting to point at (loading, empty and error
+// all hide it).
+.sidebar-section-link-wrapper:has(.amanuensis-sidebar-link-hidden) {
+  display: none;
+}
