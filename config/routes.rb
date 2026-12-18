@@ -31,6 +31,12 @@ Amanuensis::Engine.routes.draw do
     get "/uploads/config" => "uploads_api#upload_config"
     post "/uploads" => "uploads_api#create"
     post "/uploads/:upload_id/complete" => "uploads_api#complete"
+
+    constraints topic_id: /\d+/ do
+      get "/topics/:topic_id/agenda-flag" => "agenda_flags_api#show"
+      post "/topics/:topic_id/agenda-flag" => "agenda_flags_api#create"
+      delete "/topics/:topic_id/agenda-flag" => "agenda_flags_api#destroy"
+    end
   end
 end
 

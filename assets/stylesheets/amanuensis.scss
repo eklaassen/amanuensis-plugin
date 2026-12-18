@@ -1127,3 +1127,48 @@ h2 {
 .sidebar-section-link-wrapper:has(.amanuensis-sidebar-link-hidden) {
   display: none;
 }
+
+// Agenda button in the topic footer. A long username ends in an ellipsis: at
+// 240px in the desktop row, and at the sheet's width on phones. The title and
+// aria-label keep the full text.
+.amanuensis-agenda-button {
+  min-width: 0;
+  max-width: 100%;
+
+  .d-button-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.topic-footer-main-buttons .amanuensis-agenda-button {
+  max-width: 240px;
+}
+
+.amanuensis-agenda-modal {
+  .amanuensis-agenda-topic {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .amanuensis-agenda-by {
+    color: var(--primary-high);
+    overflow-wrap: anywhere;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 6em;
+    box-sizing: border-box;
+  }
+
+  .amanuensis-agenda-hint {
+    color: var(--primary-high);
+  }
+
+  .d-modal__footer .amanuensis-agenda-remove {
+    margin-left: auto;
+  }
+}

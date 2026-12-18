@@ -16,6 +16,8 @@ register_svg_icon "flag-checkered" if respond_to?(:register_svg_icon)
 register_svg_icon "upload" if respond_to?(:register_svg_icon)
 register_svg_icon "calendar-days" if respond_to?(:register_svg_icon)
 register_svg_icon "up-right-from-square" if respond_to?(:register_svg_icon)
+register_svg_icon "calendar-plus" if respond_to?(:register_svg_icon)
+register_svg_icon "calendar-check" if respond_to?(:register_svg_icon)
 
 module ::Amanuensis
   PLUGIN_NAME = "amanuensis"
