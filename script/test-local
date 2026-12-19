@@ -32,12 +32,16 @@ set -euo pipefail
 #   DISCOURSE_CORE_REF       core branch/tag/SHA (default: latest, as in CI)
 #   DISCOURSE_PULL_TIMEOUT   seconds to wait for a newer image before using
 #                            the local copy (default: 600)
+#   DISCOURSE_FIRST_PULL_TIMEOUT
+#                            the same with no local copy, after which `up`
+#                            fails (default: 3600)
 
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TESTENV_DIR="${DISCOURSE_TESTENV_DIR:-$HOME/projects/discourse-testenv}"
 CORE_DIR="$TESTENV_DIR/core"
 CORE_REF="${DISCOURSE_CORE_REF:-latest}"
 PULL_TIMEOUT="${DISCOURSE_PULL_TIMEOUT:-600}"
+FIRST_PULL_TIMEOUT="${DISCOURSE_FIRST_PULL_TIMEOUT:-3600}"
 PLUGIN_DIR_LABEL="amanuensis.plugin-dir"
 
 # --browsers can appear anywhere in the args; strip it out and remember it,
@@ -81,15 +85,16 @@ update_core() {
 }
 
 # A newer core can need a newer image (Ruby version), so always try to pull.
-# With a local copy to fall back on, don't wait on a stalled pull forever.
+# Don't wait on a stalled pull forever. With no local copy to fall back on,
+# allow much longer and then fail.
 pull_image() {
+  local have_local=1 limit="$PULL_TIMEOUT"
   if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "==> Pulling $IMAGE..."
-    docker pull "$IMAGE"
-    return
+    have_local=""
+    limit="$FIRST_PULL_TIMEOUT"
   fi
 
-  echo "==> Checking for a newer $IMAGE (gives up after ${PULL_TIMEOUT}s)..."
+  echo "==> Pulling $IMAGE (gives up after ${limit}s)..."
   # `docker` can leave a child process behind when killed, so kill its whole
   # process group. perl because macOS has no `timeout` command.
   local status=0
@@ -102,10 +107,13 @@ pull_image() {
     alarm $limit;
     waitpid $pid, 0;
     exit($? ? 1 : 0);
-  ' "$PULL_TIMEOUT" docker pull "$IMAGE" || status=$?
+  ' "$limit" docker pull "$IMAGE" || status=$?
   # 128 and up means interrupted (or perl itself failed): stop, don't carry on.
   if [ "$status" -ge 128 ]; then
     exit "$status"
+  elif [ "$status" -ne 0 ] && [ -z "$have_local" ]; then
+    echo "Could not pull $IMAGE and there is no local copy. Run \`up\` again to resume, or raise DISCOURSE_FIRST_PULL_TIMEOUT." >&2
+    exit 1
   elif [ "$status" -ne 0 ]; then
     echo "WARNING: could not pull $IMAGE -- using the local copy, which may be older than CI's. A new image can take 20+ minutes on a slow link; raise DISCOURSE_PULL_TIMEOUT to wait for it." >&2
   fi

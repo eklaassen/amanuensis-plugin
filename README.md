@@ -80,8 +80,10 @@ script/test-local down    # stop and remove the container
    there.
 2. Pulls a newer test image. If there's a local copy and the pull fails or
    takes longer than 600 seconds (override with `DISCOURSE_PULL_TIMEOUT`),
-   it warns and uses the local one. A new image can take 20 minutes on a slow
-   link; finished layers are kept, so the next `up` picks up where it left off.
+   it warns and uses the local one. With no local copy it waits up to an hour
+   (`DISCOURSE_FIRST_PULL_TIMEOUT`), then fails. A new image can take 20
+   minutes on a slow link; finished layers are kept, so the next `up` picks up
+   where it left off.
 3. Runs `bundle install` and `pnpm install`. Both are cached in the core
    checkout, so this is quick when nothing changed.
 4. Creates a new container and migrates a new test database.
