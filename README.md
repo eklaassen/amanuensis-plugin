@@ -60,7 +60,7 @@ application around to boot it in.
 `discourse/discourse_test:slim` image and setup steps as the `plugin-tests`
 CI job (`.github/workflows/ci.yml` → `discourse/.github`'s reusable
 `discourse-plugin.yml` workflow), so a local pass means the same thing a CI
-pass does. It clones `discourse/discourse` core into
+pass does. It keeps a `discourse/discourse` core checkout in
 `~/projects/discourse-testenv/core` (override with `DISCOURSE_TESTENV_DIR`)
 and live bind-mounts *this* working directory into the container at
 `plugins/amanuensis` — edits here are visible inside the container
@@ -73,11 +73,26 @@ script/test-local test plugins/amanuensis/spec/requests/amanuensis/uploads_api_c
 script/test-local down    # stop and remove the container
 ```
 
-`up` is idempotent and safe to re-run: gems (`vendor/bundle`) and JS
-deps (`node_modules`) live inside the mounted core checkout on disk, so they
-survive `down`/`up` and only reinstall if missing. Only Postgres and Redis
-live inside the container itself, so those (and the migrated schema) get
-recreated — a few seconds — on every `up`.
+`up` is safe to re-run, and it's how you catch up with CI. Every run:
+
+1. Moves the core checkout to `latest`, the ref CI tests against (override
+   with `DISCOURSE_CORE_REF`). It stops rather than overwrite edits you made
+   there.
+2. Pulls a newer test image. If there's a local copy and the pull fails or
+   takes longer than 600 seconds (override with `DISCOURSE_PULL_TIMEOUT`),
+   it warns and uses the local one. With no local copy it waits up to an hour
+   (`DISCOURSE_FIRST_PULL_TIMEOUT`), then fails. A new image can take 20
+   minutes on a slow link; finished layers are kept, so the next `up` picks up
+   where it left off.
+3. Runs `bundle install` and `pnpm install`. Both are cached in the core
+   checkout, so this is quick when nothing changed.
+4. Creates a new container and migrates a new test database.
+
+The core checkout and container names are shared by all your clones and
+worktrees of this repo. `test` refuses to run in a container started from a
+different directory; run `up` there first. `up` in one of the two containers
+(plain or `--browsers`) can move core under the other, so re-run `up` for
+that one too before you use it.
 
 Needs Docker running and roughly 3-4 GB of free disk for the image, core
 checkout, gems, and JS deps combined.
@@ -86,10 +101,13 @@ checkout, gems, and JS deps combined.
 
 These drive a real browser and need Chromium, which the plain container
 above doesn't have — add `--browsers` to every subcommand to use
-`discourse_test:slim-browsers` instead, in its own separate container
-(`up --browsers` installs Chromium the first time; that install lives in
-the container's own filesystem, not the mounted core checkout, so unlike
-gems/JS deps it does *not* survive `down --browsers` + `up --browsers`):
+`discourse_test:slim-browsers` instead, in its own separate container.
+
+A browser loads built JavaScript, not your source files, so every
+`test --browsers` first runs CI's "Ember Build" step
+(`script/assemble_ember_build.rb`). Unchanged core and plugin code is reused.
+When core has moved, that step downloads prebuilt assets; if the download
+stalls for 60 seconds it gives up and builds them itself, which is slower.
 
 ```bash
 script/test-local up --browsers
