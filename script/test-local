@@ -89,15 +89,21 @@ pull_image() {
   echo "==> Checking for a newer $IMAGE (gives up after ${PULL_TIMEOUT}s)..."
   # `docker` can leave a child process behind when killed, so kill its whole
   # process group. perl because macOS has no `timeout` command.
-  if ! perl -e '
+  local status=0
+  perl -e '
     my $limit = shift;
     my $pid = fork // die "fork: $!";
     if (!$pid) { setpgrp; exec @ARGV; exit 127 }
-    $SIG{$_} = sub { kill "KILL", -$pid; exit 1 } for qw(ALRM INT TERM HUP);
+    $SIG{ALRM} = sub { kill "KILL", -$pid; exit 124 };
+    $SIG{$_} = sub { kill "KILL", -$pid; exit 130 } for qw(INT TERM HUP);
     alarm $limit;
     waitpid $pid, 0;
     exit($? ? 1 : 0);
-  ' "$PULL_TIMEOUT" docker pull "$IMAGE"; then
+  ' "$PULL_TIMEOUT" docker pull "$IMAGE" || status=$?
+  # 128 and up means interrupted (or perl itself failed): stop, don't carry on.
+  if [ "$status" -ge 128 ]; then
+    exit "$status"
+  elif [ "$status" -ne 0 ]; then
     echo "WARNING: could not pull $IMAGE -- using the local copy, which may be older than CI's. A new image can take 20+ minutes on a slow link; raise DISCOURSE_PULL_TIMEOUT to wait for it." >&2
   fi
 }
@@ -125,11 +131,6 @@ up() {
     -e CHEAP_SOURCE_MAPS=1 \
     --label "$PLUGIN_DIR_LABEL=$PLUGIN_DIR" \
     "$IMAGE" sleep infinity >/dev/null
-
-  # Core's asset download runs curl with no timeout, so a connection that died
-  # (e.g. the machine slept) hangs it forever. Give up after 60s under 1KB/s;
-  # the build step then builds those assets itself.
-  docker exec "$CONTAINER_NAME" bash -c 'printf "speed-limit = 1024\nspeed-time = 60\n" > ~/.curlrc'
 
   echo "==> Starting redis + postgres..."
   docker exec "$CONTAINER_NAME" bash -c "redis-server /etc/redis/redis.conf --daemonize yes"
@@ -207,8 +208,14 @@ run_tests() {
     # CI's "Ember Build" step. Without it system specs run whatever JavaScript
     # was built last. Unchanged core and plugins are reused, not rebuilt.
     echo "==> Building core + plugin JavaScript..."
-    docker exec $tty_flag -e EMBER_ENV=development "$CONTAINER_NAME" bash -c '
+    # Core's asset download runs curl with no timeout, so a connection that died
+    # (e.g. the machine slept) hangs it forever. Give up after 60s under 1KB/s;
+    # the step then builds those assets itself. CURL_HOME keeps the limit to
+    # this step.
+    docker exec $tty_flag -e EMBER_ENV=development -e CURL_HOME=/tmp/curl-assets "$CONTAINER_NAME" bash -c '
       set -e
+      mkdir -p "$CURL_HOME"
+      printf "speed-limit = 1024\nspeed-time = 60\n" > "$CURL_HOME/.curlrc"
       export DISCOURSE_DOWNLOAD_PRE_BUILT_ASSETS=$(bin/rails runner "puts(Discourse.has_needed_version?(Discourse::VERSION::STRING, \"2026.3.0-latest\") ? 1 : 0)")
       script/assemble_ember_build.rb
     '
