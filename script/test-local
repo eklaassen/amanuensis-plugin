@@ -227,7 +227,9 @@ run_tests() {
       set -e
       mkdir -p "$CURL_HOME"
       printf "speed-limit = 1024\nspeed-time = 60\n" > "$CURL_HOME/.curlrc"
-      export DISCOURSE_DOWNLOAD_PRE_BUILT_ASSETS=$(bin/rails runner "puts(Discourse.has_needed_version?(Discourse::VERSION::STRING, \"2026.3.0-latest\") ? 1 : 0)")
+      # Assigned before exporting: `export x=$(cmd)` would hide a failed runner.
+      download=$(bin/rails runner "puts(Discourse.has_needed_version?(Discourse::VERSION::STRING, \"2026.3.0-latest\") ? 1 : 0)")
+      export DISCOURSE_DOWNLOAD_PRE_BUILT_ASSETS=$download
       script/assemble_ember_build.rb
     '
   fi
