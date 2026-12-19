@@ -63,6 +63,9 @@ fi
 
 # CI checks out core_ref afresh on every run, so move the cached checkout to it.
 update_core() {
+  # git waits forever on a dead connection too: fail after 60s under 1KB/s.
+  local -x GIT_HTTP_LOW_SPEED_LIMIT=1024 GIT_HTTP_LOW_SPEED_TIME=60
+
   if [ ! -d "$CORE_DIR" ]; then
     echo "==> Cloning discourse/discourse core (shallow, ~300MB) into $CORE_DIR ..."
     mkdir -p "$TESTENV_DIR"
