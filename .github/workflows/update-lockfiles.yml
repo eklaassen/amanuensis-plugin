@@ -1,0 +1,186 @@
+# Re-resolves pnpm-lock.yaml and Gemfile.lock every week and opens (or refreshes)
+# one PR against develop. Dependabot's package-by-package updates leave
+# transitive npm dependencies behind; a full re-resolve moves them.
+#
+# Ruby gems are held to their current major version (`--minor --strict`),
+# because a new major can add cops that fail lint (rubocop-discourse 4 and
+# Discourse/UseSafeHttpClient, for one). The PR body lists what was held back;
+# take those upgrades by hand, together with the code changes they need.
+#
+# One-time setup — add a repo secret (Settings → Secrets and variables → Actions):
+#   DEPS_UPDATE_TOKEN — a fine-grained PAT for this repository only, with
+#   read and write access to Contents and Pull requests.
+# GITHUB_TOKEN cannot be used instead: a PR it opens does not trigger ci.yml.
+
+name: Update lockfiles
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-lockfiles
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/update-lockfiles
+  TITLE: "chore(deps): update lockfiles"
+
+jobs:
+  # Resolving and linting runs code from freshly published packages, so this job
+  # gets no secrets. The write token lives only in open-pr, which installs nothing.
+  resolve:
+    name: Re-resolve and lint
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      base_sha: ${{ steps.diff.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.4"
+
+      - name: Update the npm lockfile
+        run: pnpm update --lockfile-only --no-save
+
+      - name: Update the Ruby lockfile
+        run: bundle lock --update --minor --strict
+
+      - name: Check for changes
+        id: diff
+        run: |
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git diff --quiet -- pnpm-lock.yaml Gemfile.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Lockfiles are already up to date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Uploaded before anything is installed, so package code cannot alter them.
+      - name: Upload the lockfiles
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lockfiles
+          path: |
+            pnpm-lock.yaml
+            Gemfile.lock
+
+      # A failing check does not stop the PR: it is reported in the body, and
+      # ci.yml fails on the PR itself until someone fixes it on the branch.
+      - name: Lint with the new versions
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          report="$RUNNER_TEMP/body.md"
+          check() {
+            local name="$1"
+            shift
+            if "$@"; then
+              echo "- ✅ $name" >> "$report"
+            else
+              echo "- ❌ $name failed — see the run log" >> "$report"
+              echo "::warning::$name failed with the updated lockfiles"
+            fi
+          }
+
+          {
+            echo "Weekly re-resolve of \`pnpm-lock.yaml\` and \`Gemfile.lock\`, opened by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo
+            echo "CI runs on this PR because it is opened with the \`DEPS_UPDATE_TOKEN\` personal access token, not \`GITHUB_TOKEN\`."
+            echo
+            echo "## Lint with the new versions"
+            echo
+          } > "$report"
+
+          check "pnpm install" pnpm install --frozen-lockfile
+          check "pnpm lint" pnpm lint
+          check "bundle install" bundle install
+          check "RuboCop" bundle exec rubocop .
+          check "Syntax Tree" bundle exec stree check Gemfile $(git ls-files '*.rb' '*.rake' '*.thor')
+
+          {
+            echo
+            echo "## Ruby gems held back"
+            echo
+            echo "Major upgrades are not applied automatically."
+            echo
+            echo '```'
+            # Exits non-zero whenever something is outdated.
+            bundle outdated || true
+            echo '```'
+          } >> "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the PR body
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-body
+          path: ${{ runner.temp }}/body.md
+
+  open-pr:
+    name: Open or update the PR
+    needs: resolve
+    if: needs.resolve.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.DEPS_UPDATE_TOKEN }}
+    steps:
+      - name: Require the token
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::DEPS_UPDATE_TOKEN is not set -- see the header of update-lockfiles.yml."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.base_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.DEPS_UPDATE_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lockfiles
+          path: ${{ runner.temp }}/lockfiles
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pr-body
+          path: ${{ runner.temp }}/pr-body
+
+      - name: Commit, push and open the PR
+        run: |
+          set -euo pipefail
+          bot="41898282+github-actions[bot]@users.noreply.github.com"
+          number="$(gh pr list --head "$BRANCH" --base develop --state open --json number --jq '.[0].number // empty')"
+          old="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+
+          # Do not force-push over fixes someone added to an open PR.
+          if [ -n "$number" ] && git log --format=%ae "origin/develop..$old" | grep -vxF "$bot" >/dev/null; then
+            echo "::warning::#$number has commits from someone else; leaving it alone. Merge or close it to resume updates."
+            exit 0
+          fi
+
+          git switch -c "$BRANCH"
+          cp "$RUNNER_TEMP/lockfiles/pnpm-lock.yaml" "$RUNNER_TEMP/lockfiles/Gemfile.lock" .
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          git commit -m "$TITLE" -- pnpm-lock.yaml Gemfile.lock
+          git push --force-with-lease="$BRANCH:$old" origin "$BRANCH"
+
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$TITLE" --body-file "$RUNNER_TEMP/pr-body/body.md"
+          else
+            gh pr create --base develop --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/pr-body/body.md"
+          fi
