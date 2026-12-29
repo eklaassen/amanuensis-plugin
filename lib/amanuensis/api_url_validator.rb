@@ -25,7 +25,7 @@ module Amanuensis
 
     def valid_value?(value)
       value.blank? || self.class.allowed?(URI.parse(value))
-    rescue URI::InvalidURIError
+    rescue URI::Error
       false
     end
 

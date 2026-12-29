@@ -27,6 +27,7 @@ RSpec.describe Amanuensis::ApiUrlValidator do
     "no scheme" => "amanuensis.example.com",
     "no host" => "https://",
     "an unparseable URL" => "https://amanuensis example.com",
+    "a malformed address in another scheme" => "mailto:amanuensis",
   }.each do |description, url|
     it "refuses to save #{description}, saying what is expected" do
       expect { save(url) }.to raise_error(Discourse::InvalidParameters, /https/)
