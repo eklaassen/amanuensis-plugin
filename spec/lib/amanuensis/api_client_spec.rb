@@ -147,11 +147,13 @@ RSpec.describe Amanuensis::ApiClient do
     [
       Net::OpenTimeout,
       Net::ReadTimeout,
+      Timeout::Error, # FinalDestination::Resolver, when DNS is slow
       Errno::ECONNREFUSED,
       Errno::EHOSTUNREACH,
       OpenSSL::SSL::SSLError,
       SocketError,
       EOFError,
+      Net::ProtocolError, # parent of FinalDestination::ResponseTooLarge
     ].each do |error_class|
       it "rescues #{error_class} into an error Result instead of raising" do
         stub_request(:get, "https://amanuensis.example.com/v1/plugin/meetings").to_raise(
@@ -174,13 +176,111 @@ RSpec.describe Amanuensis::ApiClient do
       expect { described_class.reader.get("/v1/plugin/meetings") }.to raise_error(ArgumentError)
     end
 
-    it "returns an error Result for an invalid configured URL instead of raising" do
-      SiteSetting.amanuensis_api_url = "https://amanuensis example.com"
+    it "logs the error class but keeps the exception text out of the result and the log" do
+      stub_request(:get, "https://amanuensis.example.com/v1/plugin/meetings").to_raise(
+        SocketError.new("connect to 10.0.0.5:443 with reader-secret"),
+      )
 
-      result = described_class.reader.get("/v1/plugin/meetings")
+      result = nil
+      logger = track_log_messages { result = described_class.reader.get("/v1/plugin/meetings") }
+
+      expect(logger.warnings.join).to include("SocketError")
+      [result.error, *logger.warnings, *logger.errors].each do |text|
+        expect(text).not_to include("10.0.0.5")
+        expect(text).not_to include("reader-secret")
+      end
+    end
+  end
+
+  # The setting's validator refuses these on save, but a value stored before
+  # the validator existed, or set through an environment variable, never went
+  # through it -- so stub the reader to get one past it.
+  describe "refusing an unsafe configured URL" do
+    before { stub_request(:any, /.*/) }
+
+    [
+      "http://amanuensis.example.com",
+      "http://localhost:3000",
+      "amanuensis.example.com",
+      "https://amanuensis example.com",
+    ].each do |url|
+      it "makes no request to #{url}" do
+        SiteSetting.stubs(:amanuensis_api_url).returns(url)
+
+        result = described_class.admin.get("/v1/plugin/meetings")
+
+        expect(result.ok?).to eq(false)
+        expect(result.error).to eq("Invalid Amanuensis API URL configured.")
+        expect(a_request(:any, /.*/)).not_to have_been_made
+      end
+    end
+
+    it "makes no request to a host Discourse exempts from its IP checks" do
+      FinalDestination::SSRFDetector.stubs(:allowed_internal_hosts).returns(
+        ["amanuensis.example.com"],
+      )
+
+      result = described_class.admin.get("/v1/plugin/meetings")
 
       expect(result.ok?).to eq(false)
       expect(result.error).to eq("Invalid Amanuensis API URL configured.")
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
+    it "allows an exempt localhost in development" do
+      Rails.env.stubs(:development?).returns(true)
+      FinalDestination::SSRFDetector.stubs(:allowed_internal_hosts).returns(["localhost"])
+      SiteSetting.stubs(:amanuensis_api_url).returns("http://localhost:3000")
+
+      described_class.reader.get("/v1/plugin/meetings")
+
+      expect(a_request(:get, "http://localhost:3000/v1/plugin/meetings")).to have_been_made
+    end
+  end
+
+  # Core's test setup swaps FinalDestination::HTTP for WebMock's client, which
+  # never resolves a host. Switch that off so the real address check runs, and
+  # stub the socket so nothing leaves the machine.
+  describe "refusing private addresses" do
+    before do
+      WebMock.enable!(except: [:final_destination])
+      FinalDestination::SSRFDetector.allow_ip_lookups_in_test!
+    end
+
+    after do
+      WebMock.enable!
+      FinalDestination::SSRFDetector.disallow_ip_lookups_in_test!
+    end
+
+    {
+      "private" => "10.0.0.5",
+      "loopback" => "127.0.0.1",
+      "link-local" => "169.254.169.254",
+      "IPv6 loopback" => "::1",
+      "IPv6 unique local" => "fd00::1",
+    }.each do |description, ip|
+      it "opens no connection when the host resolves to a #{description} address" do
+        stub_ip_lookup("amanuensis.example.com", [ip])
+        Socket.expects(:tcp).never
+
+        result = nil
+        logger = track_log_messages { result = described_class.admin.get("/v1/plugin/meetings") }
+
+        expect(result.ok?).to eq(false)
+        expect(result.error).to be_present
+        expect(logger.warnings.join).to include("DisallowedIpError")
+      end
+    end
+
+    # Guards the examples above: if the stubs stopped reaching the real
+    # client, they would pass without checking anything, and this would fail.
+    it "opens a connection when the host resolves to a public address" do
+      stub_ip_lookup("amanuensis.example.com", ["93.184.216.34"])
+      Socket.expects(:tcp).at_least_once.raises(Errno::ECONNREFUSED)
+
+      result = described_class.admin.get("/v1/plugin/meetings")
+
+      expect(result.ok?).to eq(false)
     end
   end
 

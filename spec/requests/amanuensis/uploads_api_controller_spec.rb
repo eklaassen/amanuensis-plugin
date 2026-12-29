@@ -145,6 +145,28 @@ RSpec.describe Amanuensis::UploadsApiController, type: :request do
       sign_in(user)
     end
 
+    # The presigned URL's query string is a write credential, so it belongs in
+    # the response body and nowhere else.
+    it "logs neither the presigned url nor the admin key" do
+      stub_presign(
+        body: {
+          upload_id: "upl_1",
+          upload_url: "https://s3.example.com/key?X-Amz-Signature=presigned-credential",
+          content_type: "audio/mp4",
+        },
+      )
+
+      logger = track_log_messages { post "/amanuensis/api/uploads", params: valid_payload }
+
+      expect(response.parsed_body["upload_url"]).to include("presigned-credential")
+      logged = [logger.debugs, logger.infos, logger.warnings, logger.errors, logger.fatals].join(
+        "\n",
+      )
+      expect(logged).to be_present # nothing captured would pass the checks below
+      expect(logged).not_to include("presigned-credential")
+      expect(logged).not_to include("admin-secret")
+    end
+
     it "returns the presigned url and upload id" do
       stub_presign
       post "/amanuensis/api/uploads", params: valid_payload

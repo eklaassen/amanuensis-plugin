@@ -7,6 +7,7 @@ plugins:
   amanuensis_api_url:
     default: ""
     type: string
+    validator: "Amanuensis::ApiUrlValidator"
 
   # Base URL of the Amanuensis web app (not the API) -- used to deep-link
   # moderators into /meetings/:id/speakers, e.g. https://amanuens.is

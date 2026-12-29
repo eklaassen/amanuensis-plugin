@@ -29,7 +29,7 @@ Configure via Discourse admin settings (`/admin/site_settings/category/plugins`)
 | Setting | Description |
 |---|---|
 | `amanuensis enabled` | Enable the plugin |
-| `amanuensis api url` | Amanuensis API base URL |
+| `amanuensis api url` | Amanuensis API base URL. Must be `https` and resolve to a public address; `http://localhost` also works in development |
 | `amanuensis api secret` | Bearer token for API auth |
 | `amanuensis admin key` | Admin key for meeting ingestion and agenda suggestions |
 | `amanuensis viewing group` | Discourse group allowed to view meetings |

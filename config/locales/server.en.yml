@@ -7,6 +7,8 @@ en:
     amanuensis_admin_key: "Admin key for meeting ingestion and agenda suggestions (PLUGIN_ADMIN_SECRET)"
     amanuensis_viewing_group: "Discourse group whose members can view meetings (leave blank for staff only)"
     amanuensis_writing_group: "Discourse group whose members can flag agenda candidates and upload source material. Implies view access. Leave blank for staff only."
+    errors:
+      amanuensis_api_url_invalid: "Must be a full https:// URL, for example https://api.example.com."
   amanuensis:
     agenda:
       errors:
