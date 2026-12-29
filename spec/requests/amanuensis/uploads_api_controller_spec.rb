@@ -159,7 +159,9 @@ RSpec.describe Amanuensis::UploadsApiController, type: :request do
       logger = track_log_messages { post "/amanuensis/api/uploads", params: valid_payload }
 
       expect(response.parsed_body["upload_url"]).to include("presigned-credential")
-      logged = [logger.debugs, logger.infos, logger.warnings, logger.errors, logger.fatals].join("\n")
+      logged = [logger.debugs, logger.infos, logger.warnings, logger.errors, logger.fatals].join(
+        "\n",
+      )
       expect(logged).to be_present # nothing captured would pass the checks below
       expect(logged).not_to include("presigned-credential")
       expect(logged).not_to include("admin-secret")
